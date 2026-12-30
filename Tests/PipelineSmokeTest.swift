@@ -58,6 +58,32 @@ struct PipelineSmokeTest {
         require(!fm.fileExists(atPath: sourcePaths.big.path) && !fm.fileExists(atPath: sourcePaths.small.path), "Unexpected JPEG in source folder")
         require(try! Data(contentsOf: paths.big) == big.jpeg, "Preview and export differ")
         require(try! Data(contentsOf: paths.small) == small, "Small export differs")
-        print("PASS: recursive scan, destination folder mapping, vertical alpha trim, size, names, preview parity, export, skip existing, and source preservation")
+        let custom = ExportSettings(bigWidth: 1600, smallWidth: 640, bigPrefix: "large-", smallPrefix: "thumb_")
+        let customBig = try ImagePipeline.makeBig(from: file, maxWidth: custom.bigWidth)
+        require(dimensions(customBig.jpeg) == (1600, 900), "Custom big dimensions")
+        let customSmall = try ImagePipeline.makeSmall(from: customBig.jpeg, width: custom.smallWidth)
+        require(dimensions(customSmall) == (640, 360), "Custom small dimensions")
+        let customPaths = try ImagePipeline.outputPaths(for: file, destinationFolder: destFolder, settings: custom)
+        require(customPaths.big.lastPathComponent == "large-example-product-photo.jpg", "Custom big filename")
+        require(customPaths.small.lastPathComponent == "thumb_example-product-photo.jpg", "Custom small filename")
+        let customResult = try ImagePipeline.export(source: file, destinationFolder: destFolder, settings: custom, overwrite: false)
+        require(customResult.written == 2, "Custom export")
+        require(dimensions(try Data(contentsOf: customPaths.big)) == (1600, 900), "Custom big export")
+        require(dimensions(try Data(contentsOf: customPaths.small)) == (640, 360), "Custom small export")
+        let invalid = ExportSettings(bigWidth: 1600, smallWidth: 640, bigPrefix: "Same", smallPrefix: "same")
+        require(!invalid.isValid, "Duplicate prefixes should be invalid")
+        require(!ExportSettings.validPrefix("../"), "Unsafe path prefix should be invalid")
+        let overlap = ExportSettings(bigPrefix: "x_", smallPrefix: "x_y-")
+        let a = sub.appendingPathComponent("z.png"), b = sub.appendingPathComponent("y-z.png")
+        require(ImagePipeline.conflictingSources([a, b], settings: overlap) == Set([a,b]), "Cross-prefix collision")
+        let suite = "FrameBatch.test.\(UUID().uuidString)"
+        let preferences = UserDefaults(suiteName: suite)!
+        defer { preferences.removePersistentDomain(forName: suite) }
+        require(ExportSettings.load(from: preferences) == .defaults, "Default settings")
+        custom.save(to: preferences)
+        require(ExportSettings.load(from: preferences) == custom, "Persisted settings")
+        invalid.save(to: preferences)
+        require(ExportSettings.load(from: preferences) == custom, "Invalid settings replaced persisted values")
+        print("PASS: scan, destination mapping, trim, default and custom sizes and names, preview parity, export, collision safety, settings persistence, and source preservation")
     }
 }
