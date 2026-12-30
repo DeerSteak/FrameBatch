@@ -51,7 +51,6 @@
 			isa = PBXGroup;
 			children = (
 				A00000000000000000000021 /* FrameBatch */,
-				A00000000000000000000011 /* FrameBatchApp.swift */,
 				A00000000000000000000306 /* Tests */,
 				A00000000000000000000022 /* Products */,
 			);
@@ -60,11 +59,12 @@
 		A00000000000000000000021 /* FrameBatch */ = {
 			isa = PBXGroup;
 			children = (
-				A00000000000000000000301 /* Models */,
 				A00000000000000000000305 /* Resources */,
+				A00000000000000000000301 /* Models */,
 				A00000000000000000000304 /* Services */,
 				A00000000000000000000303 /* ViewModels */,
 				A00000000000000000000302 /* Views */,
+				A00000000000000000000011 /* FrameBatchApp.swift */,
 			);
 			path = FrameBatch;
 			sourceTree = "<group>";
