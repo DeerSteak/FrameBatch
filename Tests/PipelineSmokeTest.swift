@@ -42,6 +42,10 @@ struct PipelineSmokeTest {
                             space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         ctx.setFillColor(CGColor(red: 0.7, green: 0.1, blue: 0.1, alpha: 1))
         ctx.fill(CGRect(x: 200, y: 1100, width: 2800, height: 1200))
+        // Faint specks at the outermost rows must not defeat the default crop.
+        ctx.setFillColor(CGColor(red: 0.2, green: 0.2, blue: 0.2, alpha: 0.01))
+        ctx.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+        ctx.fill(CGRect(x: 0, y: 3199, width: 1, height: 1))
         let dest = CGImageDestinationCreateWithURL(file as CFURL, UTType.png.identifier as CFString, 1, nil)!
         CGImageDestinationAddImage(dest, ctx.makeImage()!, nil)
         require(CGImageDestinationFinalize(dest), "PNG fixture failed")
@@ -51,6 +55,10 @@ struct PipelineSmokeTest {
         require(found.map { $0.resolvingSymlinksInPath().path } == [file.resolvingSymlinksInPath().path], "Recursive scan: \(found)")
         let big = try ImagePipeline.makeBig(from: file)
         require(big.topTrim == 900 && big.bottomTrim == 1100, "Unexpected alpha bounds: \(big.topTrim), \(big.bottomTrim)")
+        let strict = try ImagePipeline.makeBig(from: file, opacityThreshold: 0)
+        require(strict.topTrim == 0 && strict.bottomTrim == 0, "Zero threshold must retain faint pixels")
+        let high = try ImagePipeline.makeBig(from: file, opacityThreshold: 20)
+        require(high.topTrim == big.topTrim && high.bottomTrim == big.bottomTrim, "Opaque pixels must remain visible")
         require(big.width == 2133 && big.height == 1200, "Big dimensions")
         require(dimensions(big.jpeg) == (2133, 1200), "Big JPEG dimensions")
         require(matchesColor(big.jpeg, [255,255,255]), "Default background is white")
@@ -77,8 +85,8 @@ struct PipelineSmokeTest {
         require(try! Data(contentsOf: paths.small) == small, "Small export differs")
         let color = BackgroundColor(red: 0.2, green: 0.55, blue: 0.8)
         let ratio = OutputAspectRatio(width: 4, height: 3)
-        let custom = ExportSettings(bigWidth: 1600, smallWidth: 640, bigPrefix: "large-", smallPrefix: "thumb_", backgroundColor: color, aspectRatio: ratio)
-        let customBig = try ImagePipeline.makeBig(from: file, maxWidth: custom.bigWidth, backgroundColor: custom.backgroundColor, aspectRatio: custom.aspectRatio)
+        let custom = ExportSettings(bigWidth: 1600, smallWidth: 640, bigPrefix: "large-", smallPrefix: "thumb_", backgroundColor: color, aspectRatio: ratio, opacityThreshold: 5)
+        let customBig = try ImagePipeline.makeBig(from: file, maxWidth: custom.bigWidth, backgroundColor: custom.backgroundColor, aspectRatio: custom.aspectRatio, opacityThreshold: custom.opacityThreshold)
         require(dimensions(customBig.jpeg) == (1600, 1200), "Custom big dimensions")
         require(matchesColor(customBig.jpeg, [51,140,204]), "Custom preview background: \(cornerRGB(customBig.jpeg))")
         let customSmall = try ImagePipeline.makeSmall(from: customBig.jpeg, width: custom.smallWidth)
@@ -102,6 +110,7 @@ struct PipelineSmokeTest {
         require(!OutputAspectRatio(width: 0, height: 1).isValid, "Zero ratio accepted")
         require(!OutputAspectRatio(width: 1, height: 100).supports(pixelWidth: 2133), "Excessive output height accepted")
         let invalid = ExportSettings(bigWidth: 1600, smallWidth: 640, bigPrefix: "Same", smallPrefix: "same")
+        require(!ExportSettings(opacityThreshold: -1).isValid && !ExportSettings(opacityThreshold: 21).isValid, "Invalid threshold accepted")
         require(!invalid.isValid, "Duplicate prefixes should be invalid")
         require(!ExportSettings.validPrefix("../"), "Unsafe path prefix should be invalid")
         let overlap = ExportSettings(bigPrefix: "x_", smallPrefix: "x_y-")
@@ -113,10 +122,16 @@ struct PipelineSmokeTest {
         require(ExportSettings.load(from: preferences) == .defaults, "Default settings")
         custom.save(to: preferences)
         require(ExportSettings.load(from: preferences) == custom, "Persisted settings")
+        require(ExportSettings.load(from: preferences).opacityThreshold == 5, "Persisted opacity threshold")
+        preferences.set(75, forKey: "frameBatch.opacityThreshold")
+        var migrated = custom
+        migrated.opacityThreshold = 20
+        require(ExportSettings.load(from: preferences) == migrated, "Legacy threshold must clamp without losing other preferences")
+        custom.save(to: preferences)
         require(BackgroundColor.load(from: preferences) == color, "Persisted background color")
         require(OutputAspectRatio.load(from: preferences) == ratio, "Persisted aspect ratio")
         invalid.save(to: preferences)
         require(ExportSettings.load(from: preferences) == custom, "Invalid settings replaced persisted values")
-        print("PASS: scan, destination mapping, trim, default and custom sizes and names, preview parity, export, collision safety, background colors, custom aspect ratios, settings persistence, and source preservation")
+        print("PASS: scan, destination mapping, trim and opacity thresholds, default and custom sizes and names, preview parity, export, collision safety, background colors, custom aspect ratios, settings persistence, and source preservation")
     }
 }

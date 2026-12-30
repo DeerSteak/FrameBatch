@@ -16,6 +16,7 @@ final class BatchViewModel: ObservableObject {
     @Published var smallPrefix: String { didSet { settingsChanged() } }
     @Published var aspectWidthText: String { didSet { settingsChanged() } }
     @Published var aspectHeightText: String { didSet { settingsChanged() } }
+    @Published var opacityThreshold: Int { didSet { settingsChanged() } }
     @Published private(set) var backgroundColor: BackgroundColor { didSet { backgroundColor.save() } }
     @Published var rows: [PhotoRow] = []
     @Published var selected: URL?
@@ -44,6 +45,7 @@ final class BatchViewModel: ObservableObject {
         backgroundColor = saved.backgroundColor
         aspectWidthText = String(saved.aspectRatio.width)
         aspectHeightText = String(saved.aspectRatio.height)
+        opacityThreshold = saved.opacityThreshold
     }
 
     var aspectRatio: OutputAspectRatio? {
@@ -54,7 +56,7 @@ final class BatchViewModel: ObservableObject {
 
     var settings: ExportSettings? {
         guard let bigWidth = Int(bigWidthText), let smallWidth = Int(smallWidthText), let aspectRatio else { return nil }
-        let settings = ExportSettings(bigWidth: bigWidth, smallWidth: smallWidth, bigPrefix: bigPrefix, smallPrefix: smallPrefix, backgroundColor: backgroundColor, aspectRatio: aspectRatio)
+        let settings = ExportSettings(bigWidth: bigWidth, smallWidth: smallWidth, bigPrefix: bigPrefix, smallPrefix: smallPrefix, backgroundColor: backgroundColor, aspectRatio: aspectRatio, opacityThreshold: opacityThreshold)
         return settings.isValid ? settings : nil
     }
 
@@ -63,6 +65,7 @@ final class BatchViewModel: ObservableObject {
               ExportSettings.allowedWidths.contains(big), ExportSettings.allowedWidths.contains(small) else {
             return "Widths must be whole numbers from 16 to 16,384 px."
         }
+        guard ExportSettings.allowedOpacityThresholds.contains(opacityThreshold) else { return "Opacity threshold must be between 0 and 20%." }
         guard let aspectRatio else { return "Aspect ratio must contain two positive whole numbers, up to 16,384." }
         guard aspectRatio.supports(pixelWidth: big), aspectRatio.supports(pixelWidth: small) else {
             return "The selected widths and ratio must produce output heights between 1 and 16,384 px."
@@ -168,20 +171,22 @@ final class BatchViewModel: ObservableObject {
         preview = nil
         previewError = nil
         guard let url = selected, let sourceAccess else { previewLoading = false; return }
-        guard let maxWidth = Int(bigWidthText), let ratio = aspectRatio, ratio.supports(pixelWidth: maxWidth) else {
+        guard let maxWidth = Int(bigWidthText), let ratio = aspectRatio, ratio.supports(pixelWidth: maxWidth),
+              ExportSettings.allowedOpacityThresholds.contains(opacityThreshold) else {
             previewLoading = false
-            previewError = "Enter a valid big width and aspect ratio to preview."
+            previewError = "Enter a valid big width, aspect ratio, and opacity threshold to preview."
             return
         }
         previewLoading = true
         let color = backgroundColor
+        let threshold = opacityThreshold
         previewTask = Task {
             // Debounce selection changes, so navigating the file list avoids extra work.
             do {
                 try await Task.sleep(for: .milliseconds(180))
                 let result = try await Task.detached(priority: .userInitiated) {
                     try sourceAccess.withAccess { _ in
-                        try autoreleasepool { try ImagePipeline.makeBig(from: url, maxWidth: maxWidth, backgroundColor: color, aspectRatio: ratio) }
+                        try autoreleasepool { try ImagePipeline.makeBig(from: url, maxWidth: maxWidth, backgroundColor: color, aspectRatio: ratio, opacityThreshold: threshold) }
                     }
                 }.value
                 guard !Task.isCancelled, selected == url else { return }

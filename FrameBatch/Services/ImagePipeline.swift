@@ -68,8 +68,9 @@ enum ImagePipeline {
         }.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
     }
 
-    static func makeBig(from sourceURL: URL, maxWidth: Int = ExportSettings.defaults.bigWidth, backgroundColor: BackgroundColor = .white, aspectRatio: OutputAspectRatio = .widescreen) throws -> BigResult {
-        guard aspectRatio.supports(pixelWidth: maxWidth), backgroundColor.isValid else { throw PipelineError.invalidSettings }
+    static func makeBig(from sourceURL: URL, maxWidth: Int = ExportSettings.defaults.bigWidth, backgroundColor: BackgroundColor = .white, aspectRatio: OutputAspectRatio = .widescreen, opacityThreshold: Int = ExportSettings.defaults.opacityThreshold) throws -> BigResult {
+        guard aspectRatio.supports(pixelWidth: maxWidth), backgroundColor.isValid,
+              ExportSettings.allowedOpacityThresholds.contains(opacityThreshold) else { throw PipelineError.invalidSettings }
         guard let source = CGImageSourceCreateWithURL(sourceURL as CFURL, nil),
               let raw = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
         else { throw PipelineError.unreadable }
@@ -88,7 +89,7 @@ enum ImagePipeline {
             }
             original = oriented
         } else { original = raw }
-        let (image, top, bottom) = try trimVertical(original)
+        let (image, top, bottom) = try trimVertical(original, opacityThreshold: opacityThreshold)
         let ratio = aspectRatio.reduced
         let steps = max((image.width + ratio.width - 1) / ratio.width,
                         (image.height + ratio.height - 1) / ratio.height)
@@ -121,7 +122,7 @@ enum ImagePipeline {
         let writeBig = overwrite || !fm.fileExists(atPath: paths.big.path)
         let writeSmall = overwrite || !fm.fileExists(atPath: paths.small.path)
         guard writeBig || writeSmall else { return ExportResult(written: 0, skipped: 2) }
-        let bigData = writeBig ? try makeBig(from: source, maxWidth: settings.bigWidth, backgroundColor: settings.backgroundColor, aspectRatio: settings.aspectRatio).jpeg : try Data(contentsOf: paths.big)
+        let bigData = writeBig ? try makeBig(from: source, maxWidth: settings.bigWidth, backgroundColor: settings.backgroundColor, aspectRatio: settings.aspectRatio, opacityThreshold: settings.opacityThreshold).jpeg : try Data(contentsOf: paths.big)
         let smallData = writeSmall ? try makeSmall(from: bigData, width: settings.smallWidth) : nil
         // Encode both before modifying the filesystem; never modify the source.
         try fm.createDirectory(at: paths.big.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -135,7 +136,7 @@ enum ImagePipeline {
         try data.write(to: url, options: overwrite ? [.atomic] : [.withoutOverwriting])
     }
 
-    private static func trimVertical(_ image: CGImage) throws -> (CGImage, Int, Int) {
+    private static func trimVertical(_ image: CGImage, opacityThreshold: Int) throws -> (CGImage, Int, Int) {
         switch image.alphaInfo {
         case .none, .noneSkipFirst, .noneSkipLast: return (image, 0, 0)
         default: break
@@ -148,14 +149,16 @@ enum ImagePipeline {
         ctx.setBlendMode(.copy)
         ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
         let bytes = raw.assumingMemoryBound(to: UInt8.self)
+        // An integer percentage is converted to the highest alpha value to ignore.
+        let ignoredAlpha = UInt8(opacityThreshold * 255 / 100)
         func visible(_ row: Int) -> Bool {
             let rowStart = bytes + row * stride
-            for x in 0..<w where rowStart[x*4+3] != 0 { return true }
+            for x in 0..<w where rowStart[x*4+3] > ignoredAlpha { return true }
             return false
         }
         var top = 0, bottom = h
         while top < h && !visible(top) { top += 1 }
-        // A completely transparent image is retained as a blank canvas filled with the selected background.
+        // If no pixel exceeds the threshold, retain the original bounds rather than discard the image.
         guard top < h else { return (image, 0, 0) }
         while bottom > top && !visible(bottom - 1) { bottom -= 1 }
         if top == 0 && bottom == h { return (image, 0, 0) }

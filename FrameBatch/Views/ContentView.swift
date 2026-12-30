@@ -23,6 +23,7 @@ struct ContentView: View {
         .onChange(of: model.bigWidthText) { _, _ in model.updatePreview() }
         .onChange(of: model.backgroundColor) { _, _ in model.updatePreview() }
         .onChange(of: model.aspectRatio) { _, _ in model.updatePreview() }
+        .onChange(of: model.opacityThreshold) { _, _ in model.updatePreview() }
         .onChange(of: model.confirmOverwrite) { _, presented in
             if !presented && !model.running { model.cancelExportDestination() }
         }
@@ -35,57 +36,17 @@ struct ContentView: View {
     }
 
     private var controls: some View {
-        VStack(alignment: .leading, spacing: 13) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text("FrameBatch").font(.system(size: 25, weight: .semibold))
                 Spacer()
                 Text("PNG → JPEG").font(.callout).foregroundStyle(.secondary)
             }
-            HStack(spacing: 10) {
-                Button(action: model.chooseFolder) {
-                    Label("Choose Folder…", systemImage: "folder")
-                }.disabled(model.running)
-                Text(model.folder?.path ?? "No folder selected")
-                    .font(.callout).foregroundStyle(model.folder == nil ? .secondary : .primary)
-                    .lineLimit(1).truncationMode(.middle)
-                    .help(model.folder?.path ?? "")
-                Spacer()
-                Button { model.scan() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
-                    .disabled(model.folder == nil || model.scanning || model.running)
+            sourceSettings
+            HStack(alignment: .top, spacing: 12) {
+                imageProcessingSettings
+                jpegOutputSettings
             }
-            HStack(spacing: 22) {
-                Toggle("Include subfolders", isOn: $model.recursive)
-                Toggle("Replace existing JPEGs", isOn: $model.overwrite)
-                Spacer()
-            }.disabled(model.running)
-            HStack(spacing: 10) {
-                Text("Aspect ratio").font(.callout.weight(.medium))
-                TextField("16", text: $model.aspectWidthText)
-                    .textFieldStyle(.roundedBorder).frame(width: 60)
-                    .accessibilityLabel("Aspect ratio width")
-                Text(":").foregroundStyle(.secondary)
-                TextField("9", text: $model.aspectHeightText)
-                    .textFieldStyle(.roundedBorder).frame(width: 60)
-                    .accessibilityLabel("Aspect ratio height")
-                if model.aspectRatio != .widescreen {
-                    Button("Reset to 16:9") { model.resetAspectRatio() }
-                        .buttonStyle(.borderless).font(.callout)
-                }
-                Spacer()
-                ColorPicker("Background color", selection: backgroundColorBinding, supportsOpacity: false)
-                    .fixedSize()
-                if model.backgroundColor != .white {
-                    Button("Reset to White") { model.resetBackgroundColor() }
-                        .buttonStyle(.borderless)
-                        .font(.callout)
-                }
-            }.disabled(model.running)
-            HStack(alignment: .top, spacing: 24) {
-                outputSettings("Big", width: $model.bigWidthText, prefix: $model.bigPrefix, defaultWidth: "2133", defaultPrefix: "big_")
-                Divider().frame(height: 30)
-                outputSettings("Small", width: $model.smallWidthText, prefix: $model.smallPrefix, defaultWidth: "708", defaultPrefix: "small_")
-                Spacer()
-            }.disabled(model.running)
             if let error = model.settingsError {
                 Label(error, systemImage: "exclamationmark.circle")
                     .font(.caption).foregroundStyle(.red)
@@ -93,30 +54,138 @@ struct ContentView: View {
         }
     }
 
-    private var backgroundColorBinding: Binding<Color> {
-        Binding(
+    private var sourceSettings: some View {
+        GroupBox("Source folder") {
+            HStack(spacing: 12) {
+                Button(action: model.chooseFolder) {
+                    Label("Choose Folder…", systemImage: "folder")
+                }.disabled(model.running)
+                Text(model.folder?.path ?? "No folder selected")
+                    .font(.callout).foregroundStyle(model.folder == nil ? .secondary : .primary)
+                    .lineLimit(1).truncationMode(.middle)
+                    .help(model.folder?.path ?? "")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Toggle("Include subfolders", isOn: $model.recursive)
+                    .fixedSize()
+                    .disabled(model.running)
+                Button { model.scan() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
+                    .disabled(model.folder == nil || model.scanning || model.running)
+            }
+            .padding(.vertical, 3)
+        }
+    }
+
+    private var imageProcessingSettings: some View {
+        GroupBox("Image processing") {
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
+                GridRow {
+                    Text("Opacity threshold")
+                    HStack(spacing: 6) {
+                        Slider(value: Binding(
+                            get: { Double(model.opacityThreshold) },
+                            set: { model.opacityThreshold = Int($0.rounded()) }
+                        ), in: Double(ExportSettings.allowedOpacityThresholds.lowerBound)...Double(ExportSettings.allowedOpacityThresholds.upperBound), step: 1)
+                            .frame(minWidth: 90, idealWidth: 125, maxWidth: 160)
+                            .accessibilityLabel("Opacity threshold")
+                            .accessibilityValue("\(model.opacityThreshold) percent")
+                        Text("\(model.opacityThreshold)%")
+                            .monospacedDigit()
+                            .frame(width: 34, alignment: .trailing)
+                            .foregroundStyle(.secondary)
+                    }
+                    .help("Ignore pixels at or below this opacity when finding the top and bottom edges. Use 0% to preserve all nontransparent pixels.")
+                }
+                GridRow {
+                    Text("Aspect ratio")
+                    HStack(spacing: 6) {
+                        aspectComponent("width", text: $model.aspectWidthText, defaultValue: OutputAspectRatio.widescreen.width)
+                        Text(":").foregroundStyle(.secondary)
+                        aspectComponent("height", text: $model.aspectHeightText, defaultValue: OutputAspectRatio.widescreen.height)
+                        if model.aspectRatio != .widescreen {
+                            Button("Reset to 16:9") { model.resetAspectRatio() }
+                                .buttonStyle(.borderless)
+                                .fixedSize()
+                        }
+                    }
+                }
+                GridRow {
+                    Text("Background color")
+                    HStack(spacing: 8) {
+                        CenteredColorWell(color: model.backgroundColor, onChange: model.chooseBackgroundColor)
+                            .frame(width: 48, height: 24)
+                            .accessibilityLabel("Background color")
+                        if model.backgroundColor != .white {
+                            Button("Reset to White") { model.resetBackgroundColor() }
+                                .buttonStyle(.borderless)
+                                .fixedSize()
+                        }
+                    }
+                }
+            }
+            .font(.callout)
+            .padding(.vertical, 3)
+            .frame(maxWidth: .infinity, minHeight: 100, alignment: .topLeading)
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .disabled(model.running)
+    }
+
+    private var jpegOutputSettings: some View {
+        GroupBox("JPEG output") {
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
+                GridRow {
+                    Text("Size")
+                    Text("Width (px)")
+                    Text("Filename prefix")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                outputSettings("Big", width: $model.bigWidthText, prefix: $model.bigPrefix, defaultWidth: "2133", defaultPrefix: "big_")
+                outputSettings("Small", width: $model.smallWidthText, prefix: $model.smallPrefix, defaultWidth: "708", defaultPrefix: "small_")
+                Toggle("Replace existing JPEGs", isOn: $model.overwrite)
+                    .gridCellColumns(3)
+            }
+            .font(.callout)
+            .padding(.vertical, 3)
+            .frame(maxWidth: .infinity, minHeight: 100, alignment: .topLeading)
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .disabled(model.running)
+    }
+
+    private func aspectComponent(_ name: String, text: Binding<String>, defaultValue: Int) -> some View {
+        let range = OutputAspectRatio.allowedComponents
+        let value = Binding<Int>(
             get: {
-                let color = model.backgroundColor
-                return Color(.sRGB, red: color.red, green: color.green, blue: color.blue)
+                guard let value = Int(text.wrappedValue), range.contains(value) else { return defaultValue }
+                return value
             },
-            set: { model.chooseBackgroundColor(NSColor($0)) }
+            set: { text.wrappedValue = String($0) }
         )
+        return HStack(spacing: 2) {
+            TextField(String(defaultValue), text: text)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 52)
+                .accessibilityLabel("Aspect ratio \(name)")
+            Stepper("Adjust aspect ratio \(name)", value: value, in: range)
+                .labelsHidden()
+                .fixedSize()
+                .accessibilityLabel("Adjust aspect ratio \(name)")
+        }
     }
 
     private func outputSettings(_ title: String, width: Binding<String>, prefix: Binding<String>, defaultWidth: String, defaultPrefix: String) -> some View {
-        HStack(spacing: 7) {
-            Text(title).font(.callout.weight(.semibold))
-            Text("Width")
+        GridRow {
+            Text(title).font(.callout.weight(.medium))
             TextField(defaultWidth, text: width)
-                .textFieldStyle(.roundedBorder).frame(width: 65)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 78)
                 .accessibilityLabel("\(title) width in pixels")
-            Text("px").foregroundStyle(.secondary)
-            Text("Prefix")
             TextField(defaultPrefix, text: prefix)
-                .textFieldStyle(.roundedBorder).frame(width: 105)
+                .textFieldStyle(.roundedBorder)
+                .frame(minWidth: 105, idealWidth: 130, maxWidth: 180)
                 .accessibilityLabel("\(title) filename prefix")
         }
-        .font(.callout)
     }
 
     private var fileList: some View {

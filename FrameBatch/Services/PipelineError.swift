@@ -12,7 +12,7 @@ enum PipelineError: LocalizedError {
         case .blankName: "The filename has no usable letters or digits."
         case .outsideSource: "The source file is outside the selected source folder."
         case .outsideDestination: "A destination subfolder resolves outside the selected destination."
-        case .invalidSettings: "Enter valid output widths and distinct, filename-safe prefixes."
+        case .invalidSettings: "Enter valid output widths, aspect ratio, opacity threshold, background color, and distinct filename-safe prefixes."
         }
     }
 }

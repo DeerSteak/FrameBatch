@@ -21,6 +21,7 @@
 		A00000000000000000000107 /* BackgroundColor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000208 /* BackgroundColor.swift */; };
 		A00000000000000000000108 /* OutputAspectRatio.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000209 /* OutputAspectRatio.swift */; };
 		A00000000000000000000109 /* UserSelectedFolder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000020A /* UserSelectedFolder.swift */; };
+		A0000000000000000000010A /* CenteredColorWell.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000020C /* CenteredColorWell.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -41,6 +42,7 @@
 		A00000000000000000000209 /* OutputAspectRatio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutputAspectRatio.swift; sourceTree = "<group>"; };
 		A0000000000000000000020A /* UserSelectedFolder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserSelectedFolder.swift; sourceTree = "<group>"; };
 		A0000000000000000000020B /* FrameBatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FrameBatch.entitlements; sourceTree = "<group>"; };
+		A0000000000000000000020C /* CenteredColorWell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CenteredColorWell.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -102,6 +104,7 @@
 			isa = PBXGroup;
 			children = (
 				A00000000000000000000012 /* ContentView.swift */,
+				A0000000000000000000020C /* CenteredColorWell.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -174,7 +177,9 @@
 					A00000000000000000000040 = {
 						CreatedOnToolsVersion = 16.0;
 						SystemCapabilities = {
-							com.apple.Sandbox = { enabled = 1; };
+							com.apple.Sandbox = {
+								enabled = 1;
+							};
 						};
 					};
 				};
@@ -215,6 +220,7 @@
 			files = (
 				A00000000000000000000001 /* FrameBatchApp.swift in Sources */,
 				A00000000000000000000002 /* ContentView.swift in Sources */,
+				A0000000000000000000010A /* CenteredColorWell.swift in Sources */,
 				A00000000000000000000003 /* ImagePipeline.swift in Sources */,
 				A00000000000000000000100 /* PipelineError.swift in Sources */,
 				A00000000000000000000101 /* ExportSettings.swift in Sources */,
@@ -323,21 +329,22 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_OBJC_WEAK = YES;
-				CODE_SIGN_IDENTITY = "-";
-				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEAD_CODE_STRIPPING = YES;
-				ENABLE_APP_SANDBOX = YES;
-				ENABLE_USER_SELECTED_FILES = readwrite;
 				CODE_SIGN_ENTITLEMENTS = FrameBatch/Resources/FrameBatch.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = 4C4LJCSB2Q;
+				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = FrameBatch;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bfunkstudios.framebatch;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 			};
 			name = Debug;
@@ -347,21 +354,22 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_OBJC_WEAK = YES;
-				CODE_SIGN_IDENTITY = "-";
-				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEAD_CODE_STRIPPING = YES;
-				ENABLE_APP_SANDBOX = YES;
-				ENABLE_USER_SELECTED_FILES = readwrite;
 				CODE_SIGN_ENTITLEMENTS = FrameBatch/Resources/FrameBatch.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = 4C4LJCSB2Q;
+				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = FrameBatch;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bfunkstudios.framebatch;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 			};
 			name = Release;

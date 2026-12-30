@@ -5,8 +5,8 @@ struct FrameBatchApp: App {
     var body: some Scene {
         WindowGroup("FrameBatch") {
             ContentView()
-                .frame(minWidth: 850, minHeight: 520)
+                .frame(minWidth: 850, minHeight: 650)
         }
-        .defaultSize(width: 1120, height: 680)
+        .defaultSize(width: 1120, height: 720)
     }
 }

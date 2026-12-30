@@ -14,9 +14,9 @@ FrameBatch uses native macOS open panels for source and destination folders. The
 
 ## Use
 
-1. Select **Choose Folder…**.
+1. In the **Source folder** group, select **Choose Folder…**.
 2. Enable **Include subfolders** to scan recursively; otherwise only the selected folder is scanned.
-3. Adjust the **Big** and **Small** widths and filename prefixes on the main window. They default to 2133 px / `big_` and 708 px / `small_`. Set the canvas **Aspect ratio** using two positive whole numbers (16:9 by default); use **Reset to 16:9** to restore the default. The selected ratio applies to both outputs. Use the native **Background color** picker to choose an opaque color (white by default); **Reset to White** restores the default. Valid changes are saved in macOS app preferences and restored at launch. Widths must be 16–16,384 px; prefixes may be blank or contain up to 64 ASCII letters, digits, hyphens, and underscores, and must differ (case-insensitively).
+3. In the **JPEG output** group, adjust the **Big** and **Small** widths and filename prefixes on the main window. They default to 2133 px / `big_` and 708 px / `small_`. In **Image processing**, set the canvas **Aspect ratio** using two steppers or by typing positive whole numbers (16:9 by default); use **Reset to 16:9** to restore the default. The selected ratio applies to both outputs. Use the native **Background color** picker to choose an opaque color (white by default); **Reset to White** restores the default. The color panel opens centered on the app’s display. Set the **Opacity threshold** slider (2% by default, range 0–20% in 1% increments) to ignore faint pixels when detecting vertical margins; 0% preserves the original strict alpha behavior. Valid changes are saved in macOS app preferences and restored at launch. Widths must be 16–16,384 px; prefixes may be blank or contain up to 64 ASCII letters, digits, hyphens, and underscores, and must differ (case-insensitively).
 4. Select a PNG in the source list to preview the actual encoded `big_` JPEG. Its source size and vertical trim are displayed below the preview.
 5. Select **Export JPGs**, then choose a destination folder (or create a new one). Both JPEGs are written to the destination, preserving the source-relative subfolder structure. To continue exporting alongside the original files, choose the source folder itself. Canceling the chooser changes no files.
 6. Existing JPEGs are skipped by default. If only the small output is missing, it will be generated from the existing big JPEG. Enable **Replace existing JPEGs** to regenerate both outputs, and confirm before proceeding.
@@ -24,7 +24,7 @@ FrameBatch uses native macOS open panels for source and destination folders. The
 
 ## Image processing
 
-- PNGs are decoded using Image I/O. Fully transparent rows are removed from the upper and lower edges using the alpha channel, preserving the original horizontal framing and visible pixels (including transparent shadows with nonzero alpha).
+- PNGs are decoded using Image I/O. Rows containing only pixels at or below the selected opacity threshold are removed from the upper and lower edges. The default of 2% ignores alpha values 0–5 out of 255. The setting only affects crop detection; pixels within the retained rows are unchanged. At 0%, only fully transparent rows are removed. If no pixels exceed the threshold, the original image bounds are retained. Horizontal framing is preserved.
 - The trimmed image is proportionally fitted and centered on an sRGB canvas with the selected aspect ratio (16:9 by default) filled with the selected background color (white by default). Big copies are capped at the configured width and its corresponding rounded height (2133 × 1200 by default); smaller sources are not upscaled. The integer-sized maximum canvas approximates the selected ratio.
 - Small copies are created from the encoded big JPEG at the configured small width (708 px by default), preserving its aspect ratio (typically 708 × 398).
 - Both copies are encoded as JPEG at 95% quality. For example, `Example_Product Photo.PNG` becomes `big_example-product-photo.jpg` and `small_example-product-photo.jpg`.
@@ -52,4 +52,4 @@ swiftc -O FrameBatch/Services/*.swift FrameBatch/Models/*.swift Tests/PipelineSm
 /tmp/framebatch-smoke
 ```
 
-The test creates a temporary synthetic PNG (not a user image), checks scan scope, destination folder mapping, vertical trimming, default and custom image dimensions, output names, preview/export parity, existing-output handling, settings persistence, background colors, custom aspect ratios, collision safety, and original preservation, then removes its temporary folder.
+The test creates a temporary synthetic PNG (not a user image), checks scan scope, destination folder mapping, vertical trimming and opacity thresholds, default and custom image dimensions, output names, preview/export parity, existing-output handling, settings persistence, background colors, custom aspect ratios, collision safety, and original preservation, then removes its temporary folder.
