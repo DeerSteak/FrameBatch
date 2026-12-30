@@ -23,6 +23,9 @@ struct ContentView: View {
         .onChange(of: model.bigWidthText) { _, _ in model.updatePreview() }
         .onChange(of: model.backgroundColor) { _, _ in model.updatePreview() }
         .onChange(of: model.aspectRatio) { _, _ in model.updatePreview() }
+        .onChange(of: model.confirmOverwrite) { _, presented in
+            if !presented && !model.running { model.cancelExportDestination() }
+        }
         .confirmationDialog("Replace existing JPEGs?", isPresented: $model.confirmOverwrite, titleVisibility: .visible) {
             Button("Replace and Export", role: .destructive) { model.export() }
             Button("Cancel", role: .cancel) { model.cancelExportDestination() }

@@ -20,6 +20,7 @@
 		A00000000000000000000106 /* BatchViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000206 /* BatchViewModel.swift */; };
 		A00000000000000000000107 /* BackgroundColor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000208 /* BackgroundColor.swift */; };
 		A00000000000000000000108 /* OutputAspectRatio.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000209 /* OutputAspectRatio.swift */; };
+		A00000000000000000000109 /* UserSelectedFolder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000020A /* UserSelectedFolder.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -38,6 +39,8 @@
 		A00000000000000000000207 /* PipelineSmokeTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PipelineSmokeTest.swift; sourceTree = "<group>"; };
 		A00000000000000000000208 /* BackgroundColor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundColor.swift; sourceTree = "<group>"; };
 		A00000000000000000000209 /* OutputAspectRatio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutputAspectRatio.swift; sourceTree = "<group>"; };
+		A0000000000000000000020A /* UserSelectedFolder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserSelectedFolder.swift; sourceTree = "<group>"; };
+		A0000000000000000000020B /* FrameBatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FrameBatch.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -116,6 +119,7 @@
 			children = (
 				A00000000000000000000013 /* ImagePipeline.swift */,
 				A00000000000000000000200 /* PipelineError.swift */,
+				A0000000000000000000020A /* UserSelectedFolder.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -124,6 +128,7 @@
 			isa = PBXGroup;
 			children = (
 				A00000000000000000000015 /* Assets.xcassets */,
+				A0000000000000000000020B /* FrameBatch.entitlements */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -168,6 +173,9 @@
 				TargetAttributes = {
 					A00000000000000000000040 = {
 						CreatedOnToolsVersion = 16.0;
+						SystemCapabilities = {
+							com.apple.Sandbox = { enabled = 1; };
+						};
 					};
 				};
 			};
@@ -217,6 +225,7 @@
 				A00000000000000000000106 /* BatchViewModel.swift in Sources */,
 				A00000000000000000000107 /* BackgroundColor.swift in Sources */,
 				A00000000000000000000108 /* OutputAspectRatio.swift in Sources */,
+				A00000000000000000000109 /* UserSelectedFolder.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -319,7 +328,9 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
-				ENABLE_APP_SANDBOX = NO;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
+				CODE_SIGN_ENTITLEMENTS = FrameBatch/Resources/FrameBatch.entitlements;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = FrameBatch;
@@ -341,7 +352,9 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
-				ENABLE_APP_SANDBOX = NO;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
+				CODE_SIGN_ENTITLEMENTS = FrameBatch/Resources/FrameBatch.entitlements;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = FrameBatch;

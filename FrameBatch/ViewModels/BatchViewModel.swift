@@ -30,6 +30,8 @@ final class BatchViewModel: ObservableObject {
     @Published var skipped = 0
     @Published var failed = 0
     @Published var message = "Choose a folder containing PNG images."
+    private var sourceAccess: UserSelectedFolder?
+    private var pendingDestinationAccess: UserSelectedFolder?
     private var scanID = UUID()
     private var previewTask: Task<Void, Never>?
 
@@ -72,7 +74,7 @@ final class BatchViewModel: ObservableObject {
         return nil
     }
 
-    var canExport: Bool { settings != nil && !running && !scanning && rows.contains { $0.status != "Name conflict" } }
+    var canExport: Bool { sourceAccess != nil && settings != nil && !running && !scanning && rows.contains { $0.status != "Name conflict" } }
 
     private func settingsChanged() {
         settings?.save()
@@ -98,12 +100,14 @@ final class BatchViewModel: ObservableObject {
         panel.allowsMultipleSelection = false
         panel.directoryURL = folder
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        sourceAccess = UserSelectedFolder(openPanelURL: url)
         folder = url
         scan()
     }
 
     func scan() {
-        guard let folder, !running else { return }
+        guard let sourceAccess, !running else { return }
+        let folder = sourceAccess.url
         let deep = recursive
         let id = UUID()
         scanID = id
@@ -119,7 +123,7 @@ final class BatchViewModel: ObservableObject {
         Task {
             do {
                 let records = try await Task.detached(priority: .userInitiated) {
-                    try ImagePipeline.scan(folder: folder, recursive: deep)
+                    try sourceAccess.withAccess { try ImagePipeline.scan(folder: $0, recursive: deep) }
                 }.value
                 guard scanID == id else { return }
                 let prefix = folder.path.hasSuffix("/") ? folder.path : folder.path + "/"
@@ -163,7 +167,7 @@ final class BatchViewModel: ObservableObject {
         previewTask?.cancel()
         preview = nil
         previewError = nil
-        guard let url = selected else { previewLoading = false; return }
+        guard let url = selected, let sourceAccess else { previewLoading = false; return }
         guard let maxWidth = Int(bigWidthText), let ratio = aspectRatio, ratio.supports(pixelWidth: maxWidth) else {
             previewLoading = false
             previewError = "Enter a valid big width and aspect ratio to preview."
@@ -176,7 +180,9 @@ final class BatchViewModel: ObservableObject {
             do {
                 try await Task.sleep(for: .milliseconds(180))
                 let result = try await Task.detached(priority: .userInitiated) {
-                    try autoreleasepool { try ImagePipeline.makeBig(from: url, maxWidth: maxWidth, backgroundColor: color, aspectRatio: ratio) }
+                    try sourceAccess.withAccess { _ in
+                        try autoreleasepool { try ImagePipeline.makeBig(from: url, maxWidth: maxWidth, backgroundColor: color, aspectRatio: ratio) }
+                    }
                 }.value
                 guard !Task.isCancelled, selected == url else { return }
                 preview = result
@@ -201,17 +207,24 @@ final class BatchViewModel: ObservableObject {
         panel.allowsMultipleSelection = false
         panel.directoryURL = lastDestination ?? folder
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        pendingDestinationAccess = UserSelectedFolder(openPanelURL: url)
         pendingDestination = url
         if overwrite { confirmOverwrite = true } else { export() }
     }
 
     func cancelExportDestination() {
+        pendingDestinationAccess = nil
         pendingDestination = nil
     }
 
     func export() {
-        guard canExport, let sourceRoot = folder, let destinationRoot = pendingDestination, let settings else { return }
-        lastDestination = destinationRoot
+        guard canExport, let sourceAccess, let destinationAccess = pendingDestinationAccess, let settings else {
+            cancelExportDestination()
+            return
+        }
+        lastDestination = destinationAccess.url
+        // The async batch owns the selected destination until it finishes.
+        pendingDestinationAccess = nil
         pendingDestination = nil
         running = true
         stopping = false
@@ -234,9 +247,13 @@ final class BatchViewModel: ObservableObject {
                 message = "Processing \(completed + 1) of \(rows.count)…"
                 do {
                     let result = try await Task.detached(priority: .utility) {
-                        try autoreleasepool {
-                            let destinationFolder = try ImagePipeline.destinationFolder(for: url, sourceRoot: sourceRoot, destinationRoot: destinationRoot)
-                            return try ImagePipeline.export(source: url, destinationFolder: destinationFolder, settings: settings, overwrite: replace)
+                        try sourceAccess.withAccess { sourceRoot in
+                            try destinationAccess.withAccess { destinationRoot in
+                                try autoreleasepool {
+                                    let destinationFolder = try ImagePipeline.destinationFolder(for: url, sourceRoot: sourceRoot, destinationRoot: destinationRoot)
+                                    return try ImagePipeline.export(source: url, destinationFolder: destinationFolder, settings: settings, overwrite: replace)
+                                }
+                            }
                         }
                     }.value
                     written += result.written

@@ -6,7 +6,11 @@ Native macOS 14+ application for converting PNG product photos into two solid-ba
 
 1. Open `FrameBatch.xcodeproj` in Xcode (15 or newer).
 2. Select the shared **FrameBatch** scheme and **My Mac** as the destination.
-3. Press Cmd-R to build and run. The default configuration uses local signing and no App Sandbox entitlement. For distribution outside your own computer, configure the appropriate signing and notarization.
+3. Press Cmd-R to build and run. The app has App Sandbox enabled, with read/write access limited to user-selected locations. For distribution, configure the appropriate signing and submission or notarization.
+
+## Sandboxed folder access
+
+FrameBatch uses native macOS open panels for source and destination folders. The sandbox grants access to each selected folder and its descendants. The grant stays active across background scans, previews and exports, and is released when no longer needed. Folder access is not persisted between launches; select the folders again as needed. No broad file-system or network entitlements are required.
 
 ## Use
 
