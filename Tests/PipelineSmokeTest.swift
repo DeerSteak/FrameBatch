@@ -13,6 +13,22 @@ struct PipelineSmokeTest {
         let p = CGImageSourceCopyPropertiesAtIndex(source, 0, nil)! as NSDictionary
         return (p[kCGImagePropertyPixelWidth] as! Int, p[kCGImagePropertyPixelHeight] as! Int)
     }
+    static func cornerRGB(_ data: Data) -> [Int] {
+        let source = CGImageSourceCreateWithData(data as CFData, nil)!
+        let image = CGImageSourceCreateImageAtIndex(source, 0, nil)!
+        let pixel = image.cropping(to: CGRect(x: 0, y: 0, width: 1, height: 1))!
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        let ctx = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                            space: space, bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        let bytes = ctx.data!.assumingMemoryBound(to: UInt8.self)
+        return (0..<3).map { Int(bytes[$0]) }
+    }
+
+    static func matchesColor(_ data: Data, _ expected: [Int]) -> Bool {
+        zip(cornerRGB(data), expected).allSatisfy { abs($0 - $1) <= 4 }
+    }
+
     static func main() throws {
         let fm = FileManager.default
         let folder = fm.temporaryDirectory.appendingPathComponent("FrameBatch-test-\(UUID().uuidString)")
@@ -37,6 +53,7 @@ struct PipelineSmokeTest {
         require(big.topTrim == 900 && big.bottomTrim == 1100, "Unexpected alpha bounds: \(big.topTrim), \(big.bottomTrim)")
         require(big.width == 2133 && big.height == 1200, "Big dimensions")
         require(dimensions(big.jpeg) == (2133, 1200), "Big JPEG dimensions")
+        require(matchesColor(big.jpeg, [255,255,255]), "Default background is white")
         let small = try ImagePipeline.makeSmall(from: big.jpeg)
         require(dimensions(small) == (708, 398), "Small dimensions")
         let destination = folder.appendingPathComponent("exports", isDirectory: true)
@@ -58,18 +75,32 @@ struct PipelineSmokeTest {
         require(!fm.fileExists(atPath: sourcePaths.big.path) && !fm.fileExists(atPath: sourcePaths.small.path), "Unexpected JPEG in source folder")
         require(try! Data(contentsOf: paths.big) == big.jpeg, "Preview and export differ")
         require(try! Data(contentsOf: paths.small) == small, "Small export differs")
-        let custom = ExportSettings(bigWidth: 1600, smallWidth: 640, bigPrefix: "large-", smallPrefix: "thumb_")
-        let customBig = try ImagePipeline.makeBig(from: file, maxWidth: custom.bigWidth)
-        require(dimensions(customBig.jpeg) == (1600, 900), "Custom big dimensions")
+        let color = BackgroundColor(red: 0.2, green: 0.55, blue: 0.8)
+        let ratio = OutputAspectRatio(width: 4, height: 3)
+        let custom = ExportSettings(bigWidth: 1600, smallWidth: 640, bigPrefix: "large-", smallPrefix: "thumb_", backgroundColor: color, aspectRatio: ratio)
+        let customBig = try ImagePipeline.makeBig(from: file, maxWidth: custom.bigWidth, backgroundColor: custom.backgroundColor, aspectRatio: custom.aspectRatio)
+        require(dimensions(customBig.jpeg) == (1600, 1200), "Custom big dimensions")
+        require(matchesColor(customBig.jpeg, [51,140,204]), "Custom preview background: \(cornerRGB(customBig.jpeg))")
         let customSmall = try ImagePipeline.makeSmall(from: customBig.jpeg, width: custom.smallWidth)
-        require(dimensions(customSmall) == (640, 360), "Custom small dimensions")
+        require(dimensions(customSmall) == (640, 480), "Custom small dimensions")
+        require(matchesColor(customSmall, [51,140,204]), "Custom small background")
         let customPaths = try ImagePipeline.outputPaths(for: file, destinationFolder: destFolder, settings: custom)
         require(customPaths.big.lastPathComponent == "large-example-product-photo.jpg", "Custom big filename")
         require(customPaths.small.lastPathComponent == "thumb_example-product-photo.jpg", "Custom small filename")
         let customResult = try ImagePipeline.export(source: file, destinationFolder: destFolder, settings: custom, overwrite: false)
         require(customResult.written == 2, "Custom export")
-        require(dimensions(try Data(contentsOf: customPaths.big)) == (1600, 900), "Custom big export")
-        require(dimensions(try Data(contentsOf: customPaths.small)) == (640, 360), "Custom small export")
+        require(dimensions(try Data(contentsOf: customPaths.big)) == (1600, 1200), "Custom big export")
+        require(dimensions(try Data(contentsOf: customPaths.small)) == (640, 480), "Custom small export")
+        require(try Data(contentsOf: customPaths.big) == customBig.jpeg, "Custom background preview/export mismatch")
+        require(try Data(contentsOf: customPaths.small) == customSmall, "Custom background small export mismatch")
+        let square = try ImagePipeline.makeBig(from: file, maxWidth: 800, aspectRatio: OutputAspectRatio(width: 1, height: 1))
+        require(dimensions(square.jpeg) == (800, 800), "Square ratio")
+        let portrait = try ImagePipeline.makeBig(from: file, maxWidth: 720, aspectRatio: OutputAspectRatio(width: 9, height: 16))
+        require(dimensions(portrait.jpeg) == (720, 1280), "Portrait ratio")
+        require(dimensions(try ImagePipeline.makeSmall(from: portrait.jpeg, width: 360)) == (360, 640), "Portrait small ratio")
+        require(OutputAspectRatio(width: 1920, height: 1080).reduced == .widescreen, "Ratio reduction")
+        require(!OutputAspectRatio(width: 0, height: 1).isValid, "Zero ratio accepted")
+        require(!OutputAspectRatio(width: 1, height: 100).supports(pixelWidth: 2133), "Excessive output height accepted")
         let invalid = ExportSettings(bigWidth: 1600, smallWidth: 640, bigPrefix: "Same", smallPrefix: "same")
         require(!invalid.isValid, "Duplicate prefixes should be invalid")
         require(!ExportSettings.validPrefix("../"), "Unsafe path prefix should be invalid")
@@ -82,8 +113,10 @@ struct PipelineSmokeTest {
         require(ExportSettings.load(from: preferences) == .defaults, "Default settings")
         custom.save(to: preferences)
         require(ExportSettings.load(from: preferences) == custom, "Persisted settings")
+        require(BackgroundColor.load(from: preferences) == color, "Persisted background color")
+        require(OutputAspectRatio.load(from: preferences) == ratio, "Persisted aspect ratio")
         invalid.save(to: preferences)
         require(ExportSettings.load(from: preferences) == custom, "Invalid settings replaced persisted values")
-        print("PASS: scan, destination mapping, trim, default and custom sizes and names, preview parity, export, collision safety, settings persistence, and source preservation")
+        print("PASS: scan, destination mapping, trim, default and custom sizes and names, preview parity, export, collision safety, background colors, custom aspect ratios, settings persistence, and source preservation")
     }
 }

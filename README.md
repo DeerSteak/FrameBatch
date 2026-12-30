@@ -1,6 +1,6 @@
 # FrameBatch
 
-Native macOS 14+ application for converting PNG product photos into two white-background JPEGs. The entire interface uses SwiftUI. No storyboard, third-party dependencies, network connectivity, or generative AI is used.
+Native macOS 14+ application for converting PNG product photos into two solid-background JPEGs. The entire interface uses SwiftUI. No storyboard, third-party dependencies, network connectivity, or generative AI is used.
 
 ## Build and run
 
@@ -12,7 +12,7 @@ Native macOS 14+ application for converting PNG product photos into two white-ba
 
 1. Select **Choose Folder…**.
 2. Enable **Include subfolders** to scan recursively; otherwise only the selected folder is scanned.
-3. Adjust the **Big** and **Small** widths and filename prefixes on the main window. They default to 2133 px / `big_` and 708 px / `small_`. Valid changes are saved in macOS app preferences and restored at launch. Widths must be 16–16,384 px; prefixes may be blank or contain up to 64 ASCII letters, digits, hyphens, and underscores, and must differ (case-insensitively).
+3. Adjust the **Big** and **Small** widths and filename prefixes on the main window. They default to 2133 px / `big_` and 708 px / `small_`. Set the canvas **Aspect ratio** using two positive whole numbers (16:9 by default); use **Reset to 16:9** to restore the default. The selected ratio applies to both outputs. Use the native **Background color** picker to choose an opaque color (white by default); **Reset to White** restores the default. Valid changes are saved in macOS app preferences and restored at launch. Widths must be 16–16,384 px; prefixes may be blank or contain up to 64 ASCII letters, digits, hyphens, and underscores, and must differ (case-insensitively).
 4. Select a PNG in the source list to preview the actual encoded `big_` JPEG. Its source size and vertical trim are displayed below the preview.
 5. Select **Export JPGs**, then choose a destination folder (or create a new one). Both JPEGs are written to the destination, preserving the source-relative subfolder structure. To continue exporting alongside the original files, choose the source folder itself. Canceling the chooser changes no files.
 6. Existing JPEGs are skipped by default. If only the small output is missing, it will be generated from the existing big JPEG. Enable **Replace existing JPEGs** to regenerate both outputs, and confirm before proceeding.
@@ -21,7 +21,7 @@ Native macOS 14+ application for converting PNG product photos into two white-ba
 ## Image processing
 
 - PNGs are decoded using Image I/O. Fully transparent rows are removed from the upper and lower edges using the alpha channel, preserving the original horizontal framing and visible pixels (including transparent shadows with nonzero alpha).
-- The trimmed image is proportionally fitted and centered on a white sRGB 16:9 canvas. Big copies are capped at the configured width and its rounded 16:9 height (2133 × 1200 by default); smaller sources are not upscaled. The integer-sized maximum canvas approximates 16:9.
+- The trimmed image is proportionally fitted and centered on an sRGB canvas with the selected aspect ratio (16:9 by default) filled with the selected background color (white by default). Big copies are capped at the configured width and its corresponding rounded height (2133 × 1200 by default); smaller sources are not upscaled. The integer-sized maximum canvas approximates the selected ratio.
 - Small copies are created from the encoded big JPEG at the configured small width (708 px by default), preserving its aspect ratio (typically 708 × 398).
 - Both copies are encoded as JPEG at 95% quality. For example, `Example_Product Photo.PNG` becomes `big_example-product-photo.jpg` and `small_example-product-photo.jpg`.
 - Originals are never modified. Hidden files, package contents and symbolic-link PNGs are excluded, and filename collisions from normalization are reported instead of overwritten.
@@ -48,4 +48,4 @@ swiftc -O FrameBatch/Services/*.swift FrameBatch/Models/*.swift Tests/PipelineSm
 /tmp/framebatch-smoke
 ```
 
-The test creates a temporary synthetic PNG (not a user image), checks scan scope, destination folder mapping, vertical trimming, default and custom image dimensions, output names, preview/export parity, existing-output handling, settings persistence, collision safety, and original preservation, then removes its temporary folder.
+The test creates a temporary synthetic PNG (not a user image), checks scan scope, destination folder mapping, vertical trimming, default and custom image dimensions, output names, preview/export parity, existing-output handling, settings persistence, background colors, custom aspect ratios, collision safety, and original preservation, then removes its temporary folder.

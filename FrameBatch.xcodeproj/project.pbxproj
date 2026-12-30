@@ -18,6 +18,8 @@
 		A00000000000000000000104 /* ExportResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000204 /* ExportResult.swift */; };
 		A00000000000000000000105 /* PhotoRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000205 /* PhotoRow.swift */; };
 		A00000000000000000000106 /* BatchViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000206 /* BatchViewModel.swift */; };
+		A00000000000000000000107 /* BackgroundColor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000208 /* BackgroundColor.swift */; };
+		A00000000000000000000108 /* OutputAspectRatio.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000209 /* OutputAspectRatio.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -34,6 +36,8 @@
 		A00000000000000000000205 /* PhotoRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoRow.swift; sourceTree = "<group>"; };
 		A00000000000000000000206 /* BatchViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchViewModel.swift; sourceTree = "<group>"; };
 		A00000000000000000000207 /* PipelineSmokeTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PipelineSmokeTest.swift; sourceTree = "<group>"; };
+		A00000000000000000000208 /* BackgroundColor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundColor.swift; sourceTree = "<group>"; };
+		A00000000000000000000209 /* OutputAspectRatio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutputAspectRatio.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -80,9 +84,11 @@
 		A00000000000000000000301 /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				A00000000000000000000208 /* BackgroundColor.swift */,
 				A00000000000000000000203 /* BigResult.swift */,
 				A00000000000000000000204 /* ExportResult.swift */,
 				A00000000000000000000201 /* ExportSettings.swift */,
+				A00000000000000000000209 /* OutputAspectRatio.swift */,
 				A00000000000000000000202 /* OutputPaths.swift */,
 				A00000000000000000000205 /* PhotoRow.swift */,
 			);
@@ -209,6 +215,8 @@
 				A00000000000000000000104 /* ExportResult.swift in Sources */,
 				A00000000000000000000105 /* PhotoRow.swift in Sources */,
 				A00000000000000000000106 /* BatchViewModel.swift in Sources */,
+				A00000000000000000000107 /* BackgroundColor.swift in Sources */,
+				A00000000000000000000108 /* OutputAspectRatio.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

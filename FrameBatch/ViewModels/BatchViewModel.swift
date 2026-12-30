@@ -14,6 +14,9 @@ final class BatchViewModel: ObservableObject {
     @Published var smallWidthText: String { didSet { settingsChanged() } }
     @Published var bigPrefix: String { didSet { settingsChanged() } }
     @Published var smallPrefix: String { didSet { settingsChanged() } }
+    @Published var aspectWidthText: String { didSet { settingsChanged() } }
+    @Published var aspectHeightText: String { didSet { settingsChanged() } }
+    @Published private(set) var backgroundColor: BackgroundColor { didSet { backgroundColor.save() } }
     @Published var rows: [PhotoRow] = []
     @Published var selected: URL?
     @Published var preview: BigResult?
@@ -36,11 +39,20 @@ final class BatchViewModel: ObservableObject {
         smallWidthText = String(saved.smallWidth)
         bigPrefix = saved.bigPrefix
         smallPrefix = saved.smallPrefix
+        backgroundColor = saved.backgroundColor
+        aspectWidthText = String(saved.aspectRatio.width)
+        aspectHeightText = String(saved.aspectRatio.height)
+    }
+
+    var aspectRatio: OutputAspectRatio? {
+        guard let width = Int(aspectWidthText), let height = Int(aspectHeightText) else { return nil }
+        let ratio = OutputAspectRatio(width: width, height: height)
+        return ratio.isValid ? ratio : nil
     }
 
     var settings: ExportSettings? {
-        guard let bigWidth = Int(bigWidthText), let smallWidth = Int(smallWidthText) else { return nil }
-        let settings = ExportSettings(bigWidth: bigWidth, smallWidth: smallWidth, bigPrefix: bigPrefix, smallPrefix: smallPrefix)
+        guard let bigWidth = Int(bigWidthText), let smallWidth = Int(smallWidthText), let aspectRatio else { return nil }
+        let settings = ExportSettings(bigWidth: bigWidth, smallWidth: smallWidth, bigPrefix: bigPrefix, smallPrefix: smallPrefix, backgroundColor: backgroundColor, aspectRatio: aspectRatio)
         return settings.isValid ? settings : nil
     }
 
@@ -48,6 +60,10 @@ final class BatchViewModel: ObservableObject {
         guard let big = Int(bigWidthText), let small = Int(smallWidthText),
               ExportSettings.allowedWidths.contains(big), ExportSettings.allowedWidths.contains(small) else {
             return "Widths must be whole numbers from 16 to 16,384 px."
+        }
+        guard let aspectRatio else { return "Aspect ratio must contain two positive whole numbers, up to 16,384." }
+        guard aspectRatio.supports(pixelWidth: big), aspectRatio.supports(pixelWidth: small) else {
+            return "The selected widths and ratio must produce output heights between 1 and 16,384 px."
         }
         guard ExportSettings.validPrefix(bigPrefix), ExportSettings.validPrefix(smallPrefix) else {
             return "Prefixes may contain up to 64 letters, numbers, hyphens, or underscores."
@@ -122,23 +138,45 @@ final class BatchViewModel: ObservableObject {
         }
     }
 
+    func chooseBackgroundColor(_ color: NSColor) {
+        guard !running, let rgb = color.usingColorSpace(.sRGB) else { return }
+        let selectedColor = BackgroundColor(
+            red: min(1, max(0, Double(rgb.redComponent))),
+            green: min(1, max(0, Double(rgb.greenComponent))),
+            blue: min(1, max(0, Double(rgb.blueComponent)))
+        )
+        if selectedColor.isValid { backgroundColor = selectedColor }
+    }
+
+    func resetBackgroundColor() {
+        guard !running else { return }
+        backgroundColor = .white
+    }
+
+    func resetAspectRatio() {
+        guard !running else { return }
+        aspectWidthText = String(OutputAspectRatio.widescreen.width)
+        aspectHeightText = String(OutputAspectRatio.widescreen.height)
+    }
+
     func updatePreview() {
         previewTask?.cancel()
         preview = nil
         previewError = nil
         guard let url = selected else { previewLoading = false; return }
-        guard let maxWidth = Int(bigWidthText), ExportSettings.allowedWidths.contains(maxWidth) else {
+        guard let maxWidth = Int(bigWidthText), let ratio = aspectRatio, ratio.supports(pixelWidth: maxWidth) else {
             previewLoading = false
-            previewError = "Enter a valid big width to preview."
+            previewError = "Enter a valid big width and aspect ratio to preview."
             return
         }
         previewLoading = true
+        let color = backgroundColor
         previewTask = Task {
             // Debounce selection changes, so navigating the file list avoids extra work.
             do {
                 try await Task.sleep(for: .milliseconds(180))
                 let result = try await Task.detached(priority: .userInitiated) {
-                    try autoreleasepool { try ImagePipeline.makeBig(from: url, maxWidth: maxWidth) }
+                    try autoreleasepool { try ImagePipeline.makeBig(from: url, maxWidth: maxWidth, backgroundColor: color, aspectRatio: ratio) }
                 }.value
                 guard !Task.isCancelled, selected == url else { return }
                 preview = result

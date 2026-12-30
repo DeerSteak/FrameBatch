@@ -68,8 +68,8 @@ enum ImagePipeline {
         }.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
     }
 
-    static func makeBig(from sourceURL: URL, maxWidth: Int = ExportSettings.defaults.bigWidth) throws -> BigResult {
-        guard ExportSettings.allowedWidths.contains(maxWidth) else { throw PipelineError.invalidSettings }
+    static func makeBig(from sourceURL: URL, maxWidth: Int = ExportSettings.defaults.bigWidth, backgroundColor: BackgroundColor = .white, aspectRatio: OutputAspectRatio = .widescreen) throws -> BigResult {
+        guard aspectRatio.supports(pixelWidth: maxWidth), backgroundColor.isValid else { throw PipelineError.invalidSettings }
         guard let source = CGImageSourceCreateWithURL(sourceURL as CFURL, nil),
               let raw = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
         else { throw PipelineError.unreadable }
@@ -89,15 +89,17 @@ enum ImagePipeline {
             original = oriented
         } else { original = raw }
         let (image, top, bottom) = try trimVertical(original)
-        let steps = max((image.width + 15) / 16, (image.height + 8) / 9)
-        let maxHeight = ExportSettings.height(for: maxWidth)
-        let capped = steps * 16 > maxWidth || steps * 9 > maxHeight
-        let cw = capped ? maxWidth : steps * 16
-        let ch = capped ? maxHeight : steps * 9
+        let ratio = aspectRatio.reduced
+        let steps = max((image.width + ratio.width - 1) / ratio.width,
+                        (image.height + ratio.height - 1) / ratio.height)
+        let maxHeight = aspectRatio.height(for: maxWidth)
+        let capped = steps * ratio.width > maxWidth || steps * ratio.height > maxHeight
+        let cw = capped ? maxWidth : steps * ratio.width
+        let ch = capped ? maxHeight : steps * ratio.height
         let scale = min(1, Double(cw) / Double(image.width), Double(ch) / Double(image.height))
         let tw = max(1, Int((Double(image.width) * scale).rounded()))
         let th = max(1, Int((Double(image.height) * scale).rounded()))
-        let rendered = try composite(image, width: cw, height: ch, drawWidth: tw, drawHeight: th)
+        let rendered = try composite(image, width: cw, height: ch, drawWidth: tw, drawHeight: th, backgroundColor: backgroundColor)
         return BigResult(jpeg: try jpeg(rendered), width: cw, height: ch,
                          originalWidth: original.width, originalHeight: original.height, topTrim: top, bottomTrim: bottom)
     }
@@ -107,6 +109,7 @@ enum ImagePipeline {
         guard let source = CGImageSourceCreateWithData(bigJPEG as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw PipelineError.unreadable }
         let h = max(1, Int((Double(image.height) * Double(width) / Double(image.width)).rounded()))
+        guard h <= ExportSettings.allowedWidths.upperBound else { throw PipelineError.invalidSettings }
         let rendered = try composite(image, width: width, height: h, drawWidth: width, drawHeight: h)
         return try jpeg(rendered)
     }
@@ -118,7 +121,7 @@ enum ImagePipeline {
         let writeBig = overwrite || !fm.fileExists(atPath: paths.big.path)
         let writeSmall = overwrite || !fm.fileExists(atPath: paths.small.path)
         guard writeBig || writeSmall else { return ExportResult(written: 0, skipped: 2) }
-        let bigData = writeBig ? try makeBig(from: source, maxWidth: settings.bigWidth).jpeg : try Data(contentsOf: paths.big)
+        let bigData = writeBig ? try makeBig(from: source, maxWidth: settings.bigWidth, backgroundColor: settings.backgroundColor, aspectRatio: settings.aspectRatio).jpeg : try Data(contentsOf: paths.big)
         let smallData = writeSmall ? try makeSmall(from: bigData, width: settings.smallWidth) : nil
         // Encode both before modifying the filesystem; never modify the source.
         try fm.createDirectory(at: paths.big.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -152,7 +155,7 @@ enum ImagePipeline {
         }
         var top = 0, bottom = h
         while top < h && !visible(top) { top += 1 }
-        // A completely transparent image is retained as a blank white canvas.
+        // A completely transparent image is retained as a blank canvas filled with the selected background.
         guard top < h else { return (image, 0, 0) }
         while bottom > top && !visible(bottom - 1) { bottom -= 1 }
         if top == 0 && bottom == h { return (image, 0, 0) }
@@ -162,12 +165,15 @@ enum ImagePipeline {
         return (crop, top, h-bottom)
     }
 
-    private static func composite(_ image: CGImage, width: Int, height: Int, drawWidth: Int, drawHeight: Int) throws -> CGImage {
+    private static func composite(_ image: CGImage, width: Int, height: Int, drawWidth: Int, drawHeight: Int, backgroundColor: BackgroundColor = .white) throws -> CGImage {
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
                                   bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
         else { throw PipelineError.canvas }
-        ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        guard let fillColor = CGColor(colorSpace: space, components: [
+            CGFloat(backgroundColor.red), CGFloat(backgroundColor.green), CGFloat(backgroundColor.blue), 1
+        ]) else { throw PipelineError.canvas }
+        ctx.setFillColor(fillColor)
         ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
         ctx.interpolationQuality = .high
         ctx.draw(image, in: CGRect(x: (width-drawWidth)/2, y: (height-drawHeight)/2, width: drawWidth, height: drawHeight))

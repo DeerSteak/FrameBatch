@@ -21,6 +21,8 @@ struct ContentView: View {
         .onChange(of: model.recursive) { _, _ in model.scan() }
         .onChange(of: model.selected) { _, _ in model.updatePreview() }
         .onChange(of: model.bigWidthText) { _, _ in model.updatePreview() }
+        .onChange(of: model.backgroundColor) { _, _ in model.updatePreview() }
+        .onChange(of: model.aspectRatio) { _, _ in model.updatePreview() }
         .confirmationDialog("Replace existing JPEGs?", isPresented: $model.confirmOverwrite, titleVisibility: .visible) {
             Button("Replace and Export", role: .destructive) { model.export() }
             Button("Cancel", role: .cancel) { model.cancelExportDestination() }
@@ -53,6 +55,28 @@ struct ContentView: View {
                 Toggle("Replace existing JPEGs", isOn: $model.overwrite)
                 Spacer()
             }.disabled(model.running)
+            HStack(spacing: 10) {
+                Text("Aspect ratio").font(.callout.weight(.medium))
+                TextField("16", text: $model.aspectWidthText)
+                    .textFieldStyle(.roundedBorder).frame(width: 60)
+                    .accessibilityLabel("Aspect ratio width")
+                Text(":").foregroundStyle(.secondary)
+                TextField("9", text: $model.aspectHeightText)
+                    .textFieldStyle(.roundedBorder).frame(width: 60)
+                    .accessibilityLabel("Aspect ratio height")
+                if model.aspectRatio != .widescreen {
+                    Button("Reset to 16:9") { model.resetAspectRatio() }
+                        .buttonStyle(.borderless).font(.callout)
+                }
+                Spacer()
+                ColorPicker("Background color", selection: backgroundColorBinding, supportsOpacity: false)
+                    .fixedSize()
+                if model.backgroundColor != .white {
+                    Button("Reset to White") { model.resetBackgroundColor() }
+                        .buttonStyle(.borderless)
+                        .font(.callout)
+                }
+            }.disabled(model.running)
             HStack(alignment: .top, spacing: 24) {
                 outputSettings("Big", width: $model.bigWidthText, prefix: $model.bigPrefix, defaultWidth: "2133", defaultPrefix: "big_")
                 Divider().frame(height: 30)
@@ -64,6 +88,16 @@ struct ContentView: View {
                     .font(.caption).foregroundStyle(.red)
             }
         }
+    }
+
+    private var backgroundColorBinding: Binding<Color> {
+        Binding(
+            get: {
+                let color = model.backgroundColor
+                return Color(.sRGB, red: color.red, green: color.green, blue: color.blue)
+            },
+            set: { model.chooseBackgroundColor(NSColor($0)) }
+        )
     }
 
     private func outputSettings(_ title: String, width: Binding<String>, prefix: Binding<String>, defaultWidth: String, defaultPrefix: String) -> some View {
@@ -135,7 +169,7 @@ struct ContentView: View {
                         }
                         Text("Source: \(preview.originalWidth) × \(preview.originalHeight) px  ·  Vertical trim: \(preview.topTrim + preview.bottomTrim) px")
                             .font(.caption).foregroundStyle(.secondary)
-                        Text("White background · JPEG 95% · Small copy: \(model.smallWidthText) px wide")
+                        Text("Background: selected color · JPEG 95% · Small copy: \(model.smallWidthText) px wide")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }.padding(14)
@@ -168,7 +202,7 @@ struct ContentView: View {
                         .progressViewStyle(.linear).frame(maxWidth: 300)
                 } else {
                     if let settings = model.settings {
-                        Text("White 16:9 · Big: up to \(settings.bigWidth) × \(ExportSettings.height(for: settings.bigWidth)) · Small: \(settings.smallWidth) px wide")
+                        Text("\(settings.aspectRatio.width):\(settings.aspectRatio.height) canvas · Big: up to \(settings.bigWidth) × \(settings.aspectRatio.height(for: settings.bigWidth)) · Small: \(settings.smallWidth) px wide")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
